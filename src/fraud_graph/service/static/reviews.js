@@ -38,7 +38,7 @@ const amountFormatter = new Intl.NumberFormat("zh-CN", {
 });
 
 const reviewFactLabels = {
-  MODEL_RISK_SCORE: ["主模型风险分数", "任务二最终模型输出的账户风险概率"],
+  MODEL_RISK_SCORE: ["主模型风险分数", "主模型输出的账户风险排序分数"],
   TXN_COUNT_TOTAL: ["观察窗口交易笔数", "观察窗口内发生的交易总笔数"],
   COUNTERPARTY_COUNT_TOTAL: ["交易对手数量", "观察窗口内有资金往来的不同账户数"],
   SAME_DAY_IN_OUT_DAYS: ["同日收付活跃天数", "同一天内同时发生资金流入和流出的天数"],

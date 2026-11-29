@@ -69,13 +69,13 @@ const agentQuestionPresets = {
     "我们判断风险账户的标准是什么？",
     "风险分数、证据分数和异常分数有什么区别？",
     "模型使用了哪些特征？",
-    "当前模型达到了哪些比赛指标？",
-    "任务四报告如何保证可信？",
+    "当前模型的离线评估结果如何？",
+    "研判报告如何核验证据？",
   ],
 };
 
 const workbenchFactLabels = {
-  MODEL_RISK_SCORE: ["主模型风险分数", "任务二最终模型输出的账户风险概率"],
+  MODEL_RISK_SCORE: ["主模型风险分数", "主模型输出的账户风险排序分数"],
   TXN_COUNT_TOTAL: ["观察窗口交易笔数", "观察窗口内发生的交易总笔数"],
   COUNTERPARTY_COUNT_TOTAL: ["交易对手数量", "观察窗口内有资金往来的不同账户数"],
   SAME_DAY_IN_OUT_DAYS: ["同日收付活跃天数", "同一天内同时发生资金流入和流出的天数"],
@@ -126,7 +126,7 @@ function workbenchFactValue(fact) {
 
 function localizeWorkbenchNarrative(value) {
   if (String(value).startsWith("Model eligibility blockers:")) {
-    return "当前模型仅用于比赛实验与人工辅助，不得直接用于生产处置。";
+    return "当前模型用于离线分析和辅助人工复核。";
   }
   return workbenchNarrativeTranslations[value] || value;
 }

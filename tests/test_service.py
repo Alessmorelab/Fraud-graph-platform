@@ -159,7 +159,7 @@ def test_operations_workbench_and_frontend_contracts() -> None:
     assert "API 合同" not in home.text
     assert 'href="/docs"' not in home.text
     assert "/assets/styles.css?v=risk-workbench-6" in home.text
-    assert "/assets/app.js?v=risk-workbench-6" in home.text
+    assert "/assets/app.js?v=risk-workbench-7" in home.text
     app_script = client.get("/assets/app.js")
     assert app_script.status_code == 200
     assert "主模型风险分数" in app_script.text
