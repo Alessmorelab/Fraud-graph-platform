@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated, Any
 
 import pyarrow.parquet as pq
@@ -432,6 +433,23 @@ def serve(
         trust_review_identity_headers=trust_review_identity_headers,
     )
     uvicorn.run(create_app(state), host=host, port=port)
+
+
+@app.command()
+def demo(
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8080,
+) -> None:
+    """Start the investigation workbench with synthetic data."""
+    import uvicorn
+
+    from fraud_graph.demo import DEMO_ACCOUNT, create_demo_app
+
+    configure_logging()
+    typer.echo("正在从合成交易构建演示图谱、风险评分和证据报告…")
+    with TemporaryDirectory(prefix="fraud-graph-demo-") as directory:
+        demo_app = create_demo_app(Path(directory))
+        typer.echo(f"合成数据演示 http://127.0.0.1:{port}，搜索账户 {DEMO_ACCOUNT}")
+        uvicorn.run(demo_app, host="127.0.0.1", port=port)
 
 
 if __name__ == "__main__":

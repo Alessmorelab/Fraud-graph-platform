@@ -264,6 +264,8 @@ def _resolve_knowledge_domain(query: AgentQuery) -> KnowledgeDomain:
         "模型使用",
         "模型达到",
         "模型指标",
+        "离线评估",
+        "研判报告",
         "比赛指标",
         "任务四",
         "任务4",
@@ -316,7 +318,7 @@ def _default_system_context(packet: EvidencePacket) -> dict[str, Any]:
             "citation": {
                 "kind": "system",
                 "id": "TASK4_REQUIREMENTS",
-                "label": "任务四报告要求与验收",
+                "label": "研判报告与证据校验",
             },
             "acceptance": {},
         },

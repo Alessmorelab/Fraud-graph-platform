@@ -135,7 +135,7 @@ def build_system_fallback_response(
         if "阻断" in question:
             answer = (
                 "“上线阻断项”是指当前模型已知的、阻止其直接驱动生产处置的条件；"
-                f"它不影响比赛演示、离线分析和人工辅助研判 {marker}。"
+                f"当前模型用于离线分析和辅助人工复核 {marker}。"
             )
             key_findings = [
                 f"风险分数用于风险排序和确定复核优先级，不等同于涉诈认定 {marker}。",
@@ -180,8 +180,8 @@ def build_system_fallback_response(
     elif entry_key == "model_evaluation":
         metrics = entry.get("test_metrics", {})
         answer = (
-            "当前模型在锁定测试集上已达到题目列出的 ROC-AUC 和 Top 5% 覆盖指标，"
-            f"但这些仍是静态回溯实验结果，不代表可直接上线 {marker}。"
+            "下列指标来自当前版本的离线评估，"
+            f"用于判断账户排序在历史样本上的表现 {marker}。"
         )
         key_findings = [
             f"ROC-AUC 为 {_metric(metrics, 'roc_auc')}，PR-AUC 为 "
@@ -194,15 +194,17 @@ def build_system_fallback_response(
     else:
         acceptance = entry.get("acceptance", {})
         answer = (
-            "任务四报告由结构化证据包和确定性模板生成，并对证据引用、"
+            "研判报告由结构化证据包和确定性模板生成，并对证据引用、"
             "字段完整性和渲染一致性做离线验收 "
             f"{marker}。"
         )
         key_findings = [
-            f"当前验收覆盖 {_metric(acceptance, 'report_count')} 份典型案例报告 {marker}。",
-            "结构一致性、两类证据覆盖、完整性和精确渲染匹配当前均为 "
-            f"{_metric(acceptance, 'consistency_rate', percent=True)} {marker}。",
-            f"Agent 是辅助分析加分项，不替代确定性研判报告和人工复核 {marker}。",
+            "当前版本的报告检查覆盖 "
+            f"{_metric(acceptance, 'report_count')} 份典型案例报告 {marker}。",
+            f"结构一致性为 {_metric(acceptance, 'consistency_rate', percent=True)}，"
+            "精确渲染匹配率为 "
+            f"{_metric(acceptance, 'exact_render_match_rate', percent=True)} {marker}。",
+            f"人工复核可依据报告中的路径和交易 ID 逐项核对证据 {marker}。",
         ]
 
     return AgentResponse(
@@ -215,7 +217,7 @@ def build_system_fallback_response(
         tool_trace=tool_trace or [],
         limitations=[
             "系统解释绑定当前模型与数据版本；更换产物版本后应重新读取指标和边界。",
-            "AI 解释仅供参考，最终以版本化产物、比赛题目和人工审核结论为准。",
+            "AI 解释仅供参考，最终以版本化产物和人工审核结论为准。",
         ],
         recommended_actions=[],
         evidence_packet_sha256=evidence_packet_sha256(packet),
@@ -233,7 +235,8 @@ def _system_entry_for_question(question: str) -> str:
     normalized = question.casefold()
     if any(term in normalized for term in ("任务四", "任务4", "报告", "可信", "一致性")):
         return "task4_requirements"
-    if any(term in normalized for term in ("指标", "auc", "pr-auc", "top5", "top 5", "达到")):
+    evaluation_terms = ("指标", "离线评估", "auc", "pr-auc", "top5", "top 5", "达到")
+    if any(term in normalized for term in evaluation_terms):
         return "model_evaluation"
     if any(term in normalized for term in ("特征", "类别平衡", "建模", "模型", "训练")):
         return "model_methodology"
@@ -253,7 +256,7 @@ def _system_citation(entry: dict[str, Any], entry_key: str) -> AgentCitation:
         "model_methodology": ("MODEL_CARD", "模型卡与特征清单"),
         "risk_scoring_policy": ("RISK_SCORING_POLICY", "风险评分与上线边界"),
         "model_evaluation": ("MODEL_EVALUATION", "模型评估结果"),
-        "task4_requirements": ("TASK4_REQUIREMENTS", "任务四报告要求与验收"),
+        "task4_requirements": ("TASK4_REQUIREMENTS", "研判报告与证据校验"),
     }
     identifier, label = fallback_ids[entry_key]
     return AgentCitation(kind="system", id=identifier, label=label)
