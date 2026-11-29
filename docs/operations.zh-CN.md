@@ -40,6 +40,8 @@ fraud-graph serve --score-version <score-version> --case-sample-version <case-sa
 | `GET /health/live` · `GET /health/ready` | 存活和就绪检查 |
 | `GET /v1/operations/summary` · `GET /v1/accounts` | 运营概览和风险队列 |
 | `GET /v1/accounts/{account_id}/workspace` | 账户研判数据 |
+| `GET /v1/accounts/{account_id}/transactions` | 观察窗口流水。支持 `direction`、`channel`、`offset` 和 `limit`，响应携带数据来源和窗口边界。 |
+| `GET /v1/demo/backtest` | 演示模式下的合成时序回测。按训练、验证和测试分段返回模型与规则基线指标。 |
 | `GET /v1/accounts/{account_id}/evidence` | 结构化证据包 |
 | `GET /v1/accounts/{account_id}/report?view=html` | 可浏览的确定性研判报告 |
 | `GET /v1/graph-snapshots` | 滚动图快照索引 |

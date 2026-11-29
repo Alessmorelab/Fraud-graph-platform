@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from fraud_graph.config import AppConfig
 from fraud_graph.data.ingest import ingest_xlsx
@@ -10,7 +11,7 @@ from fraud_graph.errors import ProductionSafetyError
 from fraud_graph.features.builder import build_account_features
 from fraud_graph.graph.path_engine import PathSearchConfig
 from fraud_graph.modeling.risk_model import score_accounts, train_risk_model
-from fraud_graph.service.app import ServiceState
+from fraud_graph.service.app import ServiceState, create_app
 
 
 def test_static_label_training_requires_explicit_override(
@@ -79,6 +80,20 @@ def test_retrospective_model_is_marked_not_production_eligible(
         scores.score_version,
         PathSearchConfig(),
     )
+    with TestClient(create_app(service_state)) as client:
+        page = client.get("/v1/accounts/10/transactions", params={"direction": "self"}).json()
+        assert page["data_origin"] == "source"
+        assert page["total"] == 1
+        assert page["channels"] == []
+        assert page["items"][0]["direction"] == "self"
+        assert page["items"][0]["counterparty_id"] == "10"
+        assert page["items"][0]["channel_type"] is None
+        assert page["items"][0]["is_cross_region"] is None
+        no_match = client.get(
+            "/v1/accounts/10/transactions", params={"direction": "incoming"}
+        ).json()
+        assert no_match["total"] == 0
+        assert no_match["items"] == []
 
     assert model.training_mode == "retrospective_static"
     assert model.production_eligible is False

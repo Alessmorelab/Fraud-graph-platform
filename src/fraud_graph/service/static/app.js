@@ -10,6 +10,9 @@ const state = {
   selectedAccount: null,
   workspace: null,
   direction: "all",
+  activePathId: null,
+  queueRequest: 0,
+  accountRequest: 0,
   graphScale: 1,
   graphPan: { x: 0, y: 0 },
   agentDomain: "account_investigation",
@@ -18,6 +21,11 @@ const state = {
 const elements = Object.fromEntries(
   [
     "scored-count",
+    "data-origin",
+    "backtest-open",
+    "graph-filters",
+    "graph-stage",
+    "clear-path",
     "active-count",
     "capacity-count",
     "version-label",
@@ -56,6 +64,15 @@ const formatScore = new Intl.NumberFormat("zh-CN", {
 const formatAmount = new Intl.NumberFormat("zh-CN", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
+});
+
+const eventTime = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+const formatEventTime = (value) => eventTime.format(new Date(value));
+const ledger = createTransactionLedger({
+  api, escapeHtml, formatEventTime, formatAmount, onInspect: renderTransactionInspector,
 });
 
 const agentQuestionPresets = {
@@ -183,11 +200,16 @@ function showToast(message) {
 
 async function loadSummary() {
   const summary = await api("/v1/operations/summary");
+  const synthetic = summary.data_origin === "synthetic";
+  elements["data-origin"].textContent = synthetic ? "合成数据" : "源数据";
+  elements["data-origin"].title = trainingModeLabel(summary.model_training_mode);
+  elements["backtest-open"].hidden = !synthetic;
   elements["scored-count"].textContent = formatNumber.format(summary.scored_accounts);
   elements["active-count"].textContent = formatNumber.format(summary.active_accounts);
   elements["capacity-count"].textContent = `${formatNumber.format(summary.review_capacity_count)} / ${(summary.review_capacity_fraction * 100).toFixed(0)}%`;
   elements["version-label"].textContent = `${summary.data_version} / ${summary.model_version}`;
-  elements["feature-time"].textContent = new Date(summary.feature_as_of).toLocaleString("zh-CN", { hour12: false });
+  elements["feature-time"].textContent = formatEventTime(summary.feature_as_of);
+  elements["version-label"].title = elements["version-label"].textContent;
 }
 
 function renderQueueLoading() {
@@ -195,6 +217,7 @@ function renderQueueLoading() {
 }
 
 async function loadQueue({ preserveSelection = true } = {}) {
+  const request = ++state.queueRequest;
   renderQueueLoading();
   const params = new URLSearchParams({
     query: state.query,
@@ -203,6 +226,7 @@ async function loadQueue({ preserveSelection = true } = {}) {
     limit: String(state.limit),
   });
   const page = await api(`/v1/accounts?${params}`);
+  if (request !== state.queueRequest) return;
   state.queue = page.items;
   state.total = page.total;
   renderQueue();
@@ -240,7 +264,15 @@ function renderQueue() {
 
 async function selectAccount(accountId) {
   if (!accountId) return;
+  const request = ++state.accountRequest;
   state.selectedAccount = accountId;
+  state.workspace = null;
+  state.activePathId = null;
+  setGraphDirection("all");
+  elements["clear-path"].hidden = true;
+  elements["report-link"].removeAttribute("href");
+  elements["transaction-inspector"].textContent = "选择一条交易边或流水查看明细";
+  ledger.selectAccount(accountId);
   renderQueue();
   elements["selected-account"].textContent = accountId;
   elements["risk-badge"].textContent = "加载中";
@@ -252,7 +284,7 @@ async function selectAccount(accountId) {
   elements["agent-panel"].innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
   try {
     const workspace = await api(`/v1/accounts/${encodeURIComponent(accountId)}/workspace?association_limit=20`);
-    if (state.selectedAccount !== accountId) return;
+    if (request !== state.accountRequest) return;
     state.workspace = workspace;
     state.graphScale = 1;
     state.graphPan = { x: 0, y: 0 };
@@ -261,6 +293,12 @@ async function selectAccount(accountId) {
     renderDetails();
     renderGraph();
   } catch (error) {
+    if (request !== state.accountRequest) return;
+    elements["risk-badge"].textContent = "加载失败";
+    elements["evidence-panel"].textContent = "研判证据暂不可用，可重新选择该账户重试。";
+    for (const panel of ["associations-panel", "paths-panel", "agent-panel"]) {
+      elements[panel].replaceChildren();
+    }
     showToast(error.message);
   }
 }
@@ -771,7 +809,11 @@ function nodeFlowLabel(node) {
 
 function renderGraph() {
   if (!state.workspace) return;
-  const filteredPaths = state.workspace.evidence.paths.filter((path) => state.direction === "all" || path.direction === state.direction);
+  const filteredPaths = state.workspace.evidence.paths.filter((path) => (
+    (!state.activePathId || path.path_id === state.activePathId)
+    && (state.direction === "all" || path.direction === state.direction)
+  ));
+  elements["clear-path"].hidden = !state.activePathId;
   const graph = buildGraphData(filteredPaths);
   elements["graph-empty"].hidden = graph.edges.length > 0;
   const positions = layoutNodes(graph.nodes);
@@ -828,34 +870,78 @@ function shortId(value) {
   return text.length > 10 ? `${text.slice(0, 4)}…${text.slice(-4)}` : text;
 }
 
-function showTransaction(transactionId) {
-  const steps = state.workspace.evidence.paths.flatMap((path) => path.steps.map((step) => ({ ...step, path })));
-  const item = steps.find(({ transaction_id }) => transaction_id === transactionId);
+function renderTransactionInspector(item) {
   if (!item) return;
+  const metadata = [
+    item.channel_type,
+    item.transaction_type,
+    item.debit_credit_direction,
+    item.is_cross_region == null ? null : (item.is_cross_region ? "跨区" : "同区"),
+    item.gap_seconds == null ? null : `间隔 ${formatNumber.format(item.gap_seconds)} 秒`,
+  ].filter(Boolean);
   elements["transaction-inspector"].innerHTML = `
-    <strong>${escapeHtml(item.transaction_id)}</strong>
-    <span>${escapeHtml(item.payer_account_id)} → ${escapeHtml(item.payee_account_id)}</span>
-    <strong class="amount">${formatAmount.format(Number(item.amount))}</strong>
-    <span>${new Date(item.event_time_utc).toLocaleString("zh-CN", { hour12: false })}</span>
-    <span>${item.gap_seconds == null ? "首笔" : `间隔 ${formatNumber.format(item.gap_seconds)} 秒`}</span>
+    <div class="inspector-main">
+      <strong>${escapeHtml(item.payer_account_id)} → ${escapeHtml(item.payee_account_id)}</strong>
+      <strong class="amount">¥${formatAmount.format(item.amount)}</strong>
+      <span>${formatEventTime(item.event_time_utc)}</span>
+    </div>
+    <div class="inspector-meta">
+      <code>${escapeHtml(item.transaction_id)}</code>
+      ${metadata.length ? `<span>${metadata.map(escapeHtml).join(" · ")}</span>` : ""}
+    </div>
   `;
-  document.querySelectorAll(".graph-edge").forEach((edge) => edge.classList.remove("selected"));
-  document.querySelector(`[data-transaction="${CSS.escape(transactionId)}"] .graph-edge`)?.classList.add("selected");
+  document.querySelectorAll(".graph-edge").forEach((edge) => edge.classList.toggle(
+    "selected", edge.closest(".edge-group")?.dataset.transaction === item.transaction_id,
+  ));
+}
+
+function showTransaction(transactionId) {
+  const paths = state.workspace?.evidence.paths ?? [];
+  const relevantPaths = state.activePathId
+    ? paths.filter((path) => path.path_id === state.activePathId)
+    : paths;
+  renderTransactionInspector(relevantPaths.flatMap((path) => path.steps).find(
+    (step) => step.transaction_id === transactionId,
+  ));
+}
+
+function setInvestigationView(view) {
+  const showGraph = view === "graph";
+  elements["graph-stage"].hidden = !showGraph;
+  elements["graph-filters"].hidden = !showGraph;
+  document.querySelectorAll("[data-investigation-view]").forEach((button) => {
+    const selected = button.dataset.investigationView === view;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  if (showGraph) ledger.hide();
+  else ledger.show();
+}
+
+function setGraphDirection(direction) {
+  state.direction = direction;
+  document.querySelectorAll("[data-direction]").forEach((button) => {
+    const selected = button.dataset.direction === direction;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
 }
 
 function highlightNode(accountId) {
+  setInvestigationView("graph");
   document.querySelectorAll(".graph-node").forEach((node) => node.classList.toggle("selected", node.dataset.node === accountId));
 }
 
 function highlightPath(pathId) {
-  const path = state.workspace.evidence.paths.find((item) => item.path_id === pathId);
+  const path = state.workspace?.evidence.paths.find((item) => item.path_id === pathId);
   if (!path) return;
-  const ids = new Set(path.steps.map((step) => step.transaction_id));
-  document.querySelectorAll(".graph-edge").forEach((edge) => {
-    const transactionId = edge.closest(".edge-group")?.dataset.transaction;
-    edge.classList.toggle("selected", ids.has(transactionId));
-  });
-  if (path.steps[0]) showTransaction(path.steps[0].transaction_id);
+  state.activePathId = pathId;
+  setInvestigationView("graph");
+  setGraphDirection(path.direction);
+  state.graphScale = 1;
+  state.graphPan = { x: 0, y: 0 };
+  renderGraph();
+  renderTransactionInspector(path.steps[0]);
 }
 
 function updateGraphTransform() {
@@ -895,11 +981,20 @@ function bindEvents() {
     state.offset += state.limit;
     loadQueue({ preserveSelection: false }).catch((error) => showToast(error.message));
   });
+  bindDemoBacktest(api, escapeHtml, formatEventTime);
+  document.querySelectorAll("[data-investigation-view]").forEach((button) => button.addEventListener("click", () => {
+    setInvestigationView(button.dataset.investigationView);
+  }));
   document.querySelectorAll("[data-direction]").forEach((button) => button.addEventListener("click", () => {
-    document.querySelectorAll("[data-direction]").forEach((item) => item.classList.toggle("active", item === button));
-    state.direction = button.dataset.direction;
+    state.activePathId = null;
+    setGraphDirection(button.dataset.direction);
     renderGraph();
   }));
+  elements["clear-path"].addEventListener("click", () => {
+    state.activePathId = null;
+    setGraphDirection("all");
+    renderGraph();
+  });
   document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach((item) => {
       const active = item === button;
@@ -946,10 +1041,12 @@ function bindEvents() {
     state.graphPan.y = drag.panY + (event.clientY - drag.y);
     updateGraphTransform();
   });
-  elements["fund-graph"].addEventListener("pointerup", () => {
-    drag = null;
-    elements["fund-graph"].classList.remove("dragging");
-  });
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    elements["fund-graph"].addEventListener(event, () => {
+      drag = null;
+      elements["fund-graph"].classList.remove("dragging");
+    });
+  }
 }
 
 async function initialize() {

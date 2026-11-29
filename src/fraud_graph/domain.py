@@ -28,6 +28,31 @@ class TransactionEvent(BaseModel):
     amount: Decimal
 
 
+TransactionDirection = Literal["incoming", "outgoing", "self"]
+TransactionDirectionFilter = Literal["all", "incoming", "outgoing", "self"]
+
+
+class AccountTransaction(TransactionEvent):
+    direction: TransactionDirection
+    counterparty_id: str
+    channel_type: str | None
+    transaction_type: str | None
+    debit_credit_direction: str | None
+    is_cross_region: bool | None
+
+
+class AccountTransactionPage(BaseModel):
+    account_id: str
+    data_origin: Literal["source", "synthetic"]
+    total: int
+    offset: int
+    limit: int
+    channels: list[str]
+    window_start: datetime
+    window_end: datetime
+    items: list[AccountTransaction]
+
+
 class PathStep(BaseModel):
     transaction_id: str
     payer_account_id: str
@@ -126,6 +151,7 @@ class RiskQueuePage(BaseModel):
 
 
 class OperationsSummary(BaseModel):
+    data_origin: Literal["source", "synthetic"] = "source"
     scored_accounts: int = Field(ge=0)
     active_accounts: int = Field(ge=0)
     review_capacity_count: int = Field(ge=0)

@@ -6,14 +6,15 @@
     <meta name="color-scheme" content="light" />
     <title>TraceGraph · 反诈资金图谱</title>
     <link rel="stylesheet" href="/assets/styles.css?v=risk-workbench-6" />
+    <link rel="stylesheet" href="/assets/investigation.css?v=1" />
   </head>
-  <body>
-    <header class="app-header">
+  <body class="investigation-workbench">
+    <header class="app-header tracegraph-header">
       <div class="brand-block">
-        <span class="brand-mark" aria-hidden="true">资</span>
+        <span class="brand-mark" aria-hidden="true">T</span>
         <div>
-          <h1>反诈资金图谱</h1>
-          <p>风险账户研判工作台</p>
+          <h1>TraceGraph</h1>
+          <p>反诈资金图谱</p>
         </div>
       </div>
       <nav class="product-nav" aria-label="产品导航">
@@ -22,7 +23,8 @@
         <a href="/reviews">案例复核</a>
       </nav>
       <div class="header-status">
-        <span class="mode-chip"><span class="status-dot"></span>静态回溯实验</span>
+        <button class="header-command" id="backtest-open" type="button" hidden>时序回测</button>
+        <span class="mode-chip"><span class="status-dot"></span><span id="data-origin">数据加载中</span></span>
         <span class="guardrail">禁止自动处置</span>
       </div>
     </header>
@@ -45,7 +47,7 @@
         <strong id="version-label">--</strong>
       </div>
       <div class="metric metric-time">
-        <span>特征截止时间</span>
+        <span>特征截止时间（UTC+8）</span>
         <strong id="feature-time">--</strong>
       </div>
     </section>
@@ -81,23 +83,30 @@
         </div>
       </aside>
 
-      <section class="graph-pane" aria-label="资金关系图谱">
+      <section class="graph-pane" aria-label="账户交易研判">
         <div class="graph-toolbar">
           <div class="account-title">
             <span>当前账户</span>
             <strong id="selected-account">--</strong>
             <span id="risk-badge" class="risk-badge">--</span>
           </div>
+          <div class="segmented investigation-view" role="group" aria-label="账户交易视图">
+            <button type="button" data-investigation-view="graph" class="active" aria-pressed="true">资金图谱</button>
+            <button type="button" data-investigation-view="ledger" aria-pressed="false">交易流水</button>
+          </div>
+        </div>
+        <div class="graph-filters" id="graph-filters">
           <div class="graph-actions">
             <div class="segmented" role="group" aria-label="链路方向">
-              <button type="button" data-direction="all" class="active">全部</button>
-              <button type="button" data-direction="incoming">流入</button>
-              <button type="button" data-direction="outgoing">流出</button>
+              <button type="button" data-direction="all" aria-pressed="true" class="active">全部</button>
+              <button type="button" data-direction="incoming" aria-pressed="false">流入</button>
+              <button type="button" data-direction="outgoing" aria-pressed="false">流出</button>
             </div>
             <button class="icon-button" id="zoom-out" type="button" title="缩小" aria-label="缩小">−</button>
             <button class="icon-button" id="fit-graph" type="button" title="适应画布" aria-label="适应画布">⌗</button>
             <button class="icon-button" id="zoom-in" type="button" title="放大" aria-label="放大">+</button>
           </div>
+          <button class="link-button" id="clear-path" type="button" hidden>恢复全部链路</button>
         </div>
         <div id="graph-stage" class="graph-stage">
           <svg id="fund-graph" viewBox="0 0 1000 620" role="img" aria-label="账户资金关系图">
@@ -118,7 +127,42 @@
             <span><i class="legend-out"></i>资金流出</span>
           </div>
         </div>
-        <div id="transaction-inspector" class="transaction-inspector">
+        <section id="ledger-panel" class="ledger-panel" aria-label="观察窗口交易流水" hidden>
+          <div class="ledger-heading">
+            <div>
+              <h2>观察窗口交易</h2>
+              <p id="ledger-window"></p>
+            </div>
+            <div class="ledger-filters">
+              <label>资金方向
+                <select id="ledger-direction">
+                  <option value="all">全部方向</option>
+                  <option value="incoming">流入</option>
+                  <option value="outgoing">流出</option>
+                  <option value="self">自转</option>
+                </select>
+              </label>
+              <label>交易渠道
+                <select id="ledger-channel"><option value="">全部渠道</option></select>
+              </label>
+            </div>
+          </div>
+          <p id="ledger-status" class="ledger-status" role="status">请选择账户。</p>
+          <div id="ledger-table" class="ledger-table" tabindex="0" role="region" aria-label="交易明细表" hidden>
+            <table>
+              <thead><tr><th scope="col">发生时间</th><th scope="col">对手账户</th><th scope="col">方向</th><th scope="col" class="numeric">金额（元）</th><th scope="col">渠道</th></tr></thead>
+              <tbody id="ledger-rows"></tbody>
+            </table>
+          </div>
+          <div class="ledger-footer">
+            <span id="ledger-range"></span>
+            <div class="pager">
+              <button class="icon-button" id="ledger-prev" type="button" aria-label="交易流水上一页" disabled>‹</button>
+              <button class="icon-button" id="ledger-next" type="button" aria-label="交易流水下一页" disabled>›</button>
+            </div>
+          </div>
+        </section>
+        <div id="transaction-inspector" class="transaction-inspector" aria-live="polite">
           <span>选择一条交易边查看证据</span>
         </div>
       </section>
@@ -140,7 +184,15 @@
       </aside>
     </main>
 
+    <dialog id="backtest-dialog" class="backtest-dialog" aria-labelledby="backtest-title">
+      <div class="backtest-heading">
+        <div><h2 id="backtest-title">合成数据时序回测</h2><p>按观察时点预测未来窗口，并在标签成熟后评估。</p></div>
+        <form method="dialog"><button class="icon-button" aria-label="关闭时序回测">×</button></form>
+      </div>
+      <div id="backtest-content" class="backtest-content" aria-live="polite"></div>
+    </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="/assets/app.js?v=risk-workbench-7" defer></script>
+    <script src="/assets/investigation.js?v=1" defer></script>
+    <script src="/assets/app.js?v=risk-workbench-8" defer></script>
   </body>
 </html>

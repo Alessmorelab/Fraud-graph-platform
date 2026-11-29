@@ -25,6 +25,7 @@ from fraud_graph.agent import (
 )
 from fraud_graph.agent.providers.deepseek import DeepSeekError
 from fraud_graph.domain import (
+    AccountTransactionPage,
     AccountWorkspace,
     AssociatedAccount,
     Capability,
@@ -33,6 +34,7 @@ from fraud_graph.domain import (
     RiskQueueItem,
     RiskQueuePage,
     RiskScore,
+    TransactionDirectionFilter,
 )
 from fraud_graph.errors import ArtifactNotReadyError, ProductionSafetyError
 from fraud_graph.evidence.associations import rank_associated_accounts
@@ -71,10 +73,12 @@ class ServiceState:
         path_config: PathSearchConfig,
         *,
         case_sample_version: str | None = None,
+        data_origin: Literal["source", "synthetic"] = "source",
         review_submission_dir: Path | None = None,
         review_write_enabled: bool = False,
         trust_review_identity_headers: bool = False,
     ) -> None:
+        self.data_origin = data_origin
         self.artifact_root = artifact_root.resolve()
         score_dir = artifact_root / "scores" / score_version
         self.score_manifest = ScoreManifest.load(score_dir / "manifest.json")
@@ -108,8 +112,8 @@ class ServiceState:
             / "month=*"
             / "*.parquet"
         )
-        repository = DuckDbParquetEventRepository(transaction_glob)
-        self.path_engine = TemporalPathEngine(repository, path_config)
+        self.transaction_repository = DuckDbParquetEventRepository(transaction_glob)
+        self.path_engine = TemporalPathEngine(self.transaction_repository, path_config)
         self.review_workflow = (
             ReviewWorkflow(
                 artifact_root / "case_samples" / case_sample_version,
@@ -215,6 +219,7 @@ class ServiceState:
         active_accounts = sum(bool(row["has_transactions"]) for row in self.scores.values())
         review_fraction = self.model_metadata.metrics.top_fraction
         return OperationsSummary(
+            data_origin=self.data_origin,
             scored_accounts=scored_accounts,
             active_accounts=active_accounts,
             review_capacity_count=math.ceil(scored_accounts * review_fraction),
@@ -259,6 +264,29 @@ class ServiceState:
             account_id=account_id,
             evidence=packet,
             associations=self.associations(account_id, association_limit),
+        )
+
+    def transactions(
+        self,
+        account_id: str,
+        *,
+        direction: TransactionDirectionFilter,
+        channel: str | None,
+        offset: int,
+        limit: int,
+    ) -> AccountTransactionPage:
+        if account_id not in self.scores:
+            raise KeyError(account_id)
+        end_time = self.feature_manifest.as_of
+        start_time = end_time - timedelta(days=self.feature_manifest.lookback_days)
+        total, channels, items = self.transaction_repository.account_transactions(
+            account_id, start_time, end_time,
+            direction=direction, channel=channel, offset=offset, limit=limit,
+        )
+        return AccountTransactionPage(
+            account_id=account_id, data_origin=self.data_origin, total=total, offset=offset,
+            limit=limit, channels=channels, window_start=start_time, window_end=end_time,
+            items=items,
         )
 
     def agent_system_context(self) -> dict[str, Any]:
@@ -750,6 +778,21 @@ def create_app(
             raise HTTPException(status_code=404, detail="task3 root account not found") from exc
         except ArtifactNotReadyError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @app.get("/v1/accounts/{account_id}/transactions", response_model=AccountTransactionPage)
+    def get_transactions(
+        account_id: str,
+        direction: TransactionDirectionFilter = "all",
+        channel: str | None = Query(default=None, min_length=1, max_length=128),
+        offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=20, ge=1, le=100),
+    ) -> AccountTransactionPage:
+        try:
+            return state.transactions(
+                account_id, direction=direction, channel=channel, offset=offset, limit=limit,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="account not found") from exc
 
     @app.get("/v1/accounts/{account_id}/risk", response_model=RiskScore)
     def get_risk(account_id: str) -> RiskScore:
