@@ -266,9 +266,7 @@ def _resolve_knowledge_domain(query: AgentQuery) -> KnowledgeDomain:
         "模型指标",
         "离线评估",
         "研判报告",
-        "比赛指标",
-        "任务四",
-        "任务4",
+        "评估指标",
         "类别平衡",
         "特征分组",
         "roc-auc",
@@ -314,10 +312,10 @@ def _default_system_context(packet: EvidencePacket) -> dict[str, Any]:
             },
             "test_metrics": {},
         },
-        "task4_requirements": {
+        "report_requirements": {
             "citation": {
                 "kind": "system",
-                "id": "TASK4_REQUIREMENTS",
+                "id": "REPORT_REQUIREMENTS",
                 "label": "研判报告与证据校验",
             },
             "acceptance": {},

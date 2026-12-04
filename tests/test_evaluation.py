@@ -242,7 +242,7 @@ def test_case_sample_version_changes_when_packet_content_changes(tmp_path) -> No
     assert first.case_sample_version != second.case_sample_version
 
 
-def test_task4_acceptance_verifies_structured_and_rendered_reports(tmp_path) -> None:
+def test_report_acceptance_verifies_structured_and_rendered_reports(tmp_path) -> None:
     packets = []
     for rank, account_id in enumerate(["a", "b", "c", "d", "e"], start=1):
         score = RiskScore(

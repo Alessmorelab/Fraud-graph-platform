@@ -93,7 +93,7 @@ SYSTEM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "get_task4_requirements",
+            "name": "get_report_requirements",
             "description": "读取研判报告要求和当前版本的证据校验结果。",
             "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
         },

@@ -30,11 +30,11 @@ Key 通过最小 Chat Completions 请求验证，不包含业务数据。验证�
 
 ## API
 
-### `GET /v1/agent/capabilities`
+### `GET /api/v1/agent/capabilities`
 
 返回外部模型是否开启、是否已配置密钥、当前模型、只读工具清单和安全护栏。`external_model_ready=false` 不代表 Agent 不可用，只表示使用本地确定性摘要。
 
-### `POST /v1/agent/query`
+### `POST /api/v1/agent/query`
 
 请求：
 
@@ -49,9 +49,9 @@ Key 通过最小 Chat Completions 请求验证，不包含业务数据。验证�
 
 ### 临时凭据会话
 
-- `GET /v1/agent/session`：查询当前浏览器是否已有有效会话。
-- `POST /v1/agent/session`：验证 Key 并创建 30 分钟内存会话；必须提交外发授权确认。
-- `DELETE /v1/agent/session`：立即销毁当前会话和服务端内存中的 Key。
+- `GET /api/v1/agent/session`：查询当前浏览器是否已有有效会话。
+- `POST /api/v1/agent/session`：验证 Key 并创建 30 分钟内存会话；必须提交外发授权确认。
+- `DELETE /api/v1/agent/session`：立即销毁当前会话和服务端内存中的 Key。
 
 ## 只读工具
 

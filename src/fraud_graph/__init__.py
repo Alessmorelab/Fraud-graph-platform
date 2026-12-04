@@ -1,3 +1,3 @@
-"""Enterprise-oriented fraud graph risk platform."""
+"""TraceGraph: auditable fund-flow graph analytics for fraud investigation."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

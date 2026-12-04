@@ -118,14 +118,15 @@ def render_evidence_report_html(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex" />
     <title>{escape(title_prefix)} · {escape(packet.account_id)}</title>
-    <link rel="stylesheet" href="/assets/report.css?v=report-reader-1" />
+    <link rel="stylesheet" href="/static/report.css?v=report-reader-2" />
   </head>
   <body>
     <header class="reader-bar">
       <a class="reader-brand" href="/" aria-label="返回风险工作台">
         <span aria-hidden="true">审</span>
-        <strong>反诈资金图谱</strong>
+        <strong>TraceGraph · 反诈资金图谱</strong>
       </a>
       <div class="reader-actions">
         <span class="reader-state">{review_state}</span>

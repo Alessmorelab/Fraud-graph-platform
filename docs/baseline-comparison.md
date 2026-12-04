@@ -1,6 +1,6 @@
 # 风险模型消融与基线对比
 
-完整实验见 `docs/task2-model-performance.md`，机器可读结果见实验
+完整实验见 `docs/model-performance.md`，机器可读结果见实验
 `89e72026b92b871f` 的 `metadata.json`。
 
 ## 验证集选型

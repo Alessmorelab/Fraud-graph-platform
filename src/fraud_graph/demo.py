@@ -4,22 +4,23 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from openpyxl import Workbook
 from pydantic import BaseModel
 
 from fraud_graph.agent import AgentService
 from fraud_graph.agent.providers.deepseek import DeepSeekConfig
+from fraud_graph.api import create_app
 from fraud_graph.config import AppConfig, SourceConfig, StorageConfig
 from fraud_graph.data.ingest import ingest_xlsx
+from fraud_graph.evidence.bundle import build_investigation_bundle
 from fraud_graph.evidence.cases import evaluate_case_sample_reports
-from fraud_graph.evidence.task3 import build_task3_artifacts
 from fraud_graph.features.builder import build_account_features
 from fraud_graph.graph.path_engine import PathSearchConfig
 from fraud_graph.graph.snapshots import GraphSnapshotBuildConfig, build_graph_snapshots
 from fraud_graph.modeling.evaluation import BinaryMetrics
 from fraud_graph.modeling.retrospective import run_retrospective_experiment
-from fraud_graph.service.app import ServiceState, create_app
+from fraud_graph.service.state import ServiceState
 from fraud_graph.temporal.samples import TemporalSampleConfig, build_temporal_samples
 from fraud_graph.temporal.trainer import train_temporal_model
 
@@ -91,7 +92,7 @@ def create_demo_app(directory: Path) -> FastAPI:
         top_fraction=config.model.top_fraction,
     )
     path_config = PathSearchConfig()
-    case = build_task3_artifacts(
+    case = build_investigation_bundle(
         storage.normalized_dir,
         storage.feature_dir,
         storage.artifact_dir,
@@ -100,7 +101,7 @@ def create_demo_app(directory: Path) -> FastAPI:
     )
     case_dir = storage.artifact_dir / "case_samples" / case.case_sample_version
     reports = evaluate_case_sample_reports(case_dir)
-    (case_dir / "task4_acceptance.json").write_text(
+    (case_dir / "report_acceptance.json").write_text(
         reports.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
     state = ServiceState(
@@ -112,14 +113,17 @@ def create_demo_app(directory: Path) -> FastAPI:
         case_sample_version=case.case_sample_version,
         data_origin="synthetic",
     )
-    app = create_app(state, agent_service=AgentService(state, config=DeepSeekConfig(api_key=None)))
+    demo_router = APIRouter(prefix="/demo", tags=["demo"])
 
-    @app.get("/v1/demo/backtest")
+    @demo_router.get("/backtest", response_model=DemoBacktest)
     def demo_backtest() -> DemoBacktest:
         return backtest
 
-    return app
-
+    return create_app(
+        state,
+        agent_service=AgentService(state, config=DeepSeekConfig(api_key=None)),
+        extra_routers=[demo_router],
+    )
 
 
 def _build_demo_backtest(directory: Path, source: Path, config: AppConfig) -> DemoBacktest:

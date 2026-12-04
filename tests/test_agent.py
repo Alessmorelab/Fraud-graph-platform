@@ -14,8 +14,8 @@ from fraud_graph.agent.schemas import AgentQuery
 from fraud_graph.agent.session import AgentSessionStore
 from fraud_graph.agent.tools import EvidenceToolRegistry, ToolRejectedError
 from fraud_graph.agent.verifier import EvidenceVerificationError, verify_agent_response
+from fraud_graph.api import create_app
 from fraud_graph.domain import EvidenceFact, EvidenceGrade, EvidencePacket, RiskScore
-from fraud_graph.service.app import create_app
 
 
 def packet() -> EvidencePacket:
@@ -86,11 +86,11 @@ def system_context() -> dict[str, object]:
                 "positives": 12,
             },
         },
-        "task4_requirements": {
+        "report_requirements": {
             "citation": {
                 "kind": "system",
-                "id": "TASK4_REQUIREMENTS",
-                "label": "任务四报告要求与验收",
+                "id": "REPORT_REQUIREMENTS",
+                "label": "研判报告要求与验收",
             },
             "acceptance": {
                 "report_count": 5,
@@ -171,12 +171,11 @@ def test_deepseek_structured_request_forces_json_without_tools() -> None:
 
 def test_agent_api_works_without_api_key() -> None:
     client = TestClient(create_app(State()))  # type: ignore[arg-type]
-    assert "研判助手" in client.get("/").text
-    capabilities = client.get("/v1/agent/capabilities")
+    capabilities = client.get("/api/v1/agent/capabilities")
     assert capabilities.status_code == 200
     assert capabilities.json()["external_model_ready"] is False
     response = client.post(
-        "/v1/agent/query",
+        "/api/v1/agent/query",
         json={"account_id": "root-1", "question": "为什么值得优先复核？"},
     )
     assert response.status_code == 200
@@ -187,7 +186,7 @@ def test_agent_api_works_without_api_key() -> None:
 def test_agent_api_system_domain_returns_version_grounded_fallback() -> None:
     client = TestClient(create_app(State()))  # type: ignore[arg-type]
     response = client.post(
-        "/v1/agent/query",
+        "/api/v1/agent/query",
         json={
             "account_id": "root-1",
             "question": "什么是上线阻断项？",
@@ -207,7 +206,7 @@ def test_agent_api_system_domain_returns_version_grounded_fallback() -> None:
     ]
 
     standard = client.post(
-        "/v1/agent/query",
+        "/api/v1/agent/query",
         json={
             "account_id": "root-1",
             "question": "我们判断风险账户的标准是什么？",
@@ -636,7 +635,7 @@ def test_temporary_key_session_enables_deepseek_without_exposing_key() -> None:
     )
     secret = "sk-temporary-test-key"
     no_consent = client.post(
-        "/v1/agent/session",
+        "/api/v1/agent/session",
         json={
             "api_key": secret,
             "model": "deepseek-v4-flash",
@@ -647,7 +646,7 @@ def test_temporary_key_session_enables_deepseek_without_exposing_key() -> None:
     assert not requests
 
     enabled = client.post(
-        "/v1/agent/session",
+        "/api/v1/agent/session",
         json={
             "api_key": secret,
             "model": "deepseek-v4-flash",
@@ -659,21 +658,21 @@ def test_temporary_key_session_enables_deepseek_without_exposing_key() -> None:
     assert secret not in enabled.text
     assert "HttpOnly" in enabled.headers["set-cookie"]
     assert "SameSite=strict" in enabled.headers["set-cookie"]
-    assert client.get("/v1/agent/session").json()["active"] is True
+    assert client.get("/api/v1/agent/session").json()["active"] is True
 
     answer = client.post(
-        "/v1/agent/query",
+        "/api/v1/agent/query",
         json={"account_id": "root-1", "question": "请解释风险"},
     )
     assert answer.status_code == 200
     assert answer.json()["generation_mode"] == "deepseek"
     assert secret not in answer.text
 
-    disabled = client.delete("/v1/agent/session")
+    disabled = client.delete("/api/v1/agent/session")
     assert disabled.status_code == 200
     assert disabled.json()["active"] is False
     fallback = client.post(
-        "/v1/agent/query",
+        "/api/v1/agent/query",
         json={"account_id": "root-1", "question": "请解释风险"},
     )
     assert fallback.json()["generation_mode"] == "deterministic_fallback"
@@ -706,7 +705,7 @@ def test_key_validation_failure_returns_generic_error() -> None:
     )
     secret = "sk-invalid-test-key"
     response = client.post(
-        "/v1/agent/session",
+        "/api/v1/agent/session",
         json={
             "api_key": secret,
             "model": "deepseek-v4-flash",

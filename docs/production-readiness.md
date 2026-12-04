@@ -27,8 +27,8 @@
 
 ### Review workbench deployment boundary
 
-The `/reviews` page and `GET /v1/reviews/*` endpoints can be exposed in read-only mode with a case
-sample package. `POST /v1/reviews/submissions` is intentionally disabled unless the process is
+The `/reviews` page and `GET /api/v1/reviews/*` endpoints can be exposed in read-only mode with a case
+sample package. `POST /api/v1/reviews/submissions` is intentionally disabled unless the process is
 started with `--enable-review-writes --trust-review-identity-headers` and placed behind the bank's
 trusted IAM/API gateway. The gateway must inject the verified reviewer identity headers; client JSON
 cannot set identity, timestamps, or reviewer kind. Review submissions are immutable JSON records

@@ -105,7 +105,7 @@ def test_build_graph_snapshots_reconciles_events_and_preserves_label_boundary(
     assert manifest.global_statistics.self_transfer_event_count == 1
     assert manifest.global_statistics.negative_event_count == 1
     assert set(snapshot_stats.columns) >= {"split", "split_status", "event_count"}
-    assert audit["task1_graph_acceptance_passed"] is True
+    assert audit["graph_audit_passed"] is True
     assert audit["purged_split_ready"] is False
     assert (artifact_dir / "samples" / "accounts.csv").exists()
     assert (artifact_dir / "samples" / "transaction_events.csv").exists()

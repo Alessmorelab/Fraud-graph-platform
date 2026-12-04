@@ -1,0 +1,11 @@
+.git
+.venv
+var
+dataset
+results
+web/node_modules
+src/fraud_graph/webui
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
