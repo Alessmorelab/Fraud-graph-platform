@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from fraud_graph.agent.schemas import AgentResponse
-from fraud_graph.logging import opaque_log_id
+from fraud_graph.observability import opaque_log_id
 
 LOGGER = logging.getLogger(__name__)
 

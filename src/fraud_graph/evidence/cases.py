@@ -92,7 +92,7 @@ class CaseSampleManifest(BaseModel):
         return cls.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-class Task4ReportAcceptance(BaseModel):
+class ReportAcceptance(BaseModel):
     schema_version: str = "1.0"
     acceptance_scope: Literal["task_4_report"] = "task_4_report"
     case_sample_version: str
@@ -107,7 +107,7 @@ class Task4ReportAcceptance(BaseModel):
     task_2_status: Literal["static_retrospective_experiment"] = "static_retrospective_experiment"
 
 
-def evaluate_case_sample_reports(case_sample_dir: Path) -> Task4ReportAcceptance:
+def evaluate_case_sample_reports(case_sample_dir: Path) -> ReportAcceptance:
     """Verify structured packets and the exact deterministic reports delivered to reviewers."""
     manifest = CaseSampleManifest.load(case_sample_dir / "manifest.json")
     records = load_case_records(case_sample_dir / manifest.cases_file)
@@ -137,7 +137,7 @@ def evaluate_case_sample_reports(case_sample_dir: Path) -> Task4ReportAcceptance
                 "error": "MANIFEST_CASE_COUNT_MISMATCH",
             }
         )
-    return Task4ReportAcceptance(
+    return ReportAcceptance(
         case_sample_version=manifest.case_sample_version,
         generated_at=datetime.now(UTC),
         acceptance_passed=(structured.acceptance_passed and exact_match_rate == 1.0 and not issues),

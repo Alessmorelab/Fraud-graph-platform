@@ -1,7 +1,7 @@
 # 特征说明文档
 
-> 本文主体记录早期 27 特征模型。任务二最终实验已扩展为行为、图结构、快照变化、无监督异常
-> 和画像共 73 个输入，完整列表以 `docs/task2-model-performance.md` 及实验
+> 本文主体记录早期 27 特征模型。最终实验已扩展为行为、图结构、快照变化、无监督异常
+> 和画像共 73 个输入，完整列表以 `docs/model-performance.md` 及实验
 > `89e72026b92b871f/metadata.json` 和同目录 `feature_importance.csv` 为准。
 
 ## 概述

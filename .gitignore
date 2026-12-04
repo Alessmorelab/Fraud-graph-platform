@@ -31,10 +31,6 @@ coverage.xml
 *.swo
 *~
 
-# Local duplicate document exports
-docs/baseline-comparison 2.md
-docs/task2-model-performance 2.md
-
 # Local one-off analysis helpers
 export_data.py
 generate_visualizations.py
@@ -47,10 +43,14 @@ Thumbs.db
 # Project runtime data (large artifacts, do not track)
 var/
 
-# Docker
-.dockerignore
 
 # Env files
 .env
 .env.*
 !.env.example
+
+# Frontend
+web/node_modules/
+web/dist/
+src/fraud_graph/webui/
+*.tsbuildinfo

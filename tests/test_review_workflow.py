@@ -6,10 +6,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from fraud_graph.api import create_app
 from fraud_graph.domain import EvidenceGrade, EvidencePacket, RiskScore
 from fraud_graph.errors import ProductionSafetyError
 from fraud_graph.evidence.cases import export_illustrative_cases
-from fraud_graph.service.app import create_app
 from fraud_graph.service.review_workflow import (
     ReviewDecisionInput,
     ReviewerPrincipal,
@@ -65,23 +65,18 @@ def test_review_workbench_is_read_only_by_default(tmp_path: Path) -> None:
         trust_review_identity_headers = False
 
     client = TestClient(create_app(State()))  # type: ignore[arg-type]
-    review_page = client.get("/reviews")
-    assert review_page.status_code == 200
-    assert "API 合同" not in review_page.text
-    assert 'href="/docs"' not in review_page.text
-    assert client.get("/assets/reviews.js").status_code == 200
-    cases = client.get("/v1/reviews/cases")
+    cases = client.get("/api/v1/reviews/cases")
     assert cases.status_code == 200
     assert cases.json()["write_enabled"] is False
     assert len(cases.json()["items"]) == 5
     assert cases.json()["items"][0]["status"] == "awaiting_primary_reviews"
-    markdown_report = client.get("/v1/reviews/cases/case-01/report")
+    markdown_report = client.get("/api/v1/reviews/cases/case-01/report")
     assert markdown_report.status_code == 200
     assert markdown_report.headers["content-type"].startswith("text/markdown")
     assert "No transaction evidence." in markdown_report.text
     assert "Human review only." in markdown_report.text
     html_report = client.get(
-        "/v1/reviews/cases/case-01/report", params={"view": "html"}
+        "/api/v1/reviews/cases/case-01/report", params={"view": "html"}
     )
     assert html_report.status_code == 200
     assert html_report.headers["content-type"].startswith("text/html")
@@ -89,14 +84,11 @@ def test_review_workbench_is_read_only_by_default(tmp_path: Path) -> None:
     assert 'class="report-page"' in html_report.text
     assert "当前没有可核验的交易证据。" in html_report.text
     assert "仅供人工复核。" in html_report.text
-    review_script = client.get("/assets/reviews.js").text
-    assert "report?view=html" in review_script
-    assert "主模型风险分数" in review_script
-    assert "字段代码" in review_script
-    assert client.get("/v1/reviews/templates/primary-reviewer-1.json").status_code == 200
+    assert "/static/report.css" in html_report.text
+    assert client.get("/api/v1/reviews/templates/primary-reviewer-1.json").status_code == 200
     assert (
         client.post(
-            "/v1/reviews/submissions",
+            "/api/v1/reviews/submissions",
             json={
                 "case_id": "case-01",
                 "packet_sha256": "0" * 64,

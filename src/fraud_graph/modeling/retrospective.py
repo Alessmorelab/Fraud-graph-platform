@@ -1010,13 +1010,13 @@ def build_snapshot_change_features(
 
 def render_retrospective_report(metadata: RetrospectiveExperimentMetadata) -> str:
     lines = [
-        "# 任务二：静态回溯混合建模实验",
+        "# 静态回溯混合建模实验",
         "",
         f"- 实验版本：`{metadata.experiment_version}`",
         f"- 数据版本：`{metadata.data_version}`",
         f"- 图快照版本：`{metadata.snapshot_set_version}`",
         "- 口径：账户级固定训练/验证/测试划分；标签仅用于划分、训练和评估。",
-        "- 图口径：标签无关的全量比赛图 transductive 特征，不代表新账户 inductive 能力。",
+        "- 图口径：标签无关的全量观察图 transductive 特征，不代表新账户 inductive 能力。",
         "- 限制：缺少标签发生与可得时间，因此结果不能解释为真实时序预警能力。",
         "",
         "## 数据诊断",
@@ -1036,7 +1036,7 @@ def render_retrospective_report(metadata: RetrospectiveExperimentMetadata) -> st
     lines.extend(
         [
             "",
-            f"静态比赛模型：`{metadata.selected_candidate}`",
+            f"静态回溯模型：`{metadata.selected_candidate}`",
             f"无画像证据模型：`{metadata.evidence_candidate}`",
             "",
             "## 锁定测试集",
@@ -1051,7 +1051,7 @@ def render_retrospective_report(metadata: RetrospectiveExperimentMetadata) -> st
     lines.extend(
         [
             "",
-            "静态比赛模型 95% 分层 bootstrap 区间：",
+            "静态回溯模型 95% 分层 bootstrap 区间：",
             f"ROC-AUC `{_interval_text(selected_interval.roc_auc)}`，",
             f"PR-AUC `{_interval_text(selected_interval.pr_auc)}`，",
             "Recall@Top5% "

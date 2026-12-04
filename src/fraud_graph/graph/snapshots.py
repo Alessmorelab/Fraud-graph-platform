@@ -1235,7 +1235,7 @@ def _build_audit_report(manifest: GraphSnapshotSetManifest) -> dict[str, Any]:
         "schema_version": "1.0",
         "snapshot_set_version": manifest.snapshot_set_version,
         "data_version": manifest.data_version,
-        "task1_graph_acceptance_passed": required_checks_passed,
+        "graph_audit_passed": required_checks_passed,
         "purged_split_ready": split_overlap_ok,
         "label_time_status": manifest.label_time_status,
         "checks": checks,

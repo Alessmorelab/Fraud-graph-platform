@@ -233,8 +233,8 @@ def build_system_fallback_response(
 
 def _system_entry_for_question(question: str) -> str:
     normalized = question.casefold()
-    if any(term in normalized for term in ("任务四", "任务4", "报告", "可信", "一致性")):
-        return "task4_requirements"
+    if any(term in normalized for term in ("报告", "可信", "一致性", "验收")):
+        return "report_requirements"
     evaluation_terms = ("指标", "离线评估", "auc", "pr-auc", "top5", "top 5", "达到")
     if any(term in normalized for term in evaluation_terms):
         return "model_evaluation"
@@ -256,7 +256,7 @@ def _system_citation(entry: dict[str, Any], entry_key: str) -> AgentCitation:
         "model_methodology": ("MODEL_CARD", "模型卡与特征清单"),
         "risk_scoring_policy": ("RISK_SCORING_POLICY", "风险评分与上线边界"),
         "model_evaluation": ("MODEL_EVALUATION", "模型评估结果"),
-        "task4_requirements": ("TASK4_REQUIREMENTS", "研判报告与证据校验"),
+        "report_requirements": ("REPORT_REQUIREMENTS", "研判报告与证据校验"),
     }
     identifier, label = fallback_ids[entry_key]
     return AgentCitation(kind="system", id=identifier, label=label)

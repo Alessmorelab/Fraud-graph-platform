@@ -136,8 +136,8 @@ class EvidenceToolRegistry:
     def get_model_evaluation(self) -> dict[str, Any]:
         return self._system_entry("model_evaluation")
 
-    def get_task4_requirements(self) -> dict[str, Any]:
-        return self._system_entry("task4_requirements")
+    def get_report_requirements(self) -> dict[str, Any]:
+        return self._system_entry("report_requirements")
 
     def _system_entry(self, key: str) -> dict[str, Any]:
         value = self.system_context.get(key)

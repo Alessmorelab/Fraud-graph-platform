@@ -9,9 +9,11 @@ from typing import Annotated, Any
 import pyarrow.parquet as pq
 import typer
 
+from fraud_graph.api import create_app
 from fraud_graph.config import AppConfig, load_config
 from fraud_graph.data.ingest import ingest_xlsx
 from fraud_graph.domain import EvidencePacket
+from fraud_graph.evidence.bundle import build_investigation_bundle
 from fraud_graph.evidence.cases import (
     build_automated_prechecks,
     evaluate_case_sample_reports,
@@ -23,18 +25,27 @@ from fraud_graph.evidence.evaluation import (
     evaluate_manual_cases,
     evaluate_report_consistency,
 )
-from fraud_graph.evidence.task3 import build_task3_artifacts
 from fraud_graph.features.builder import build_account_features
 from fraud_graph.graph.path_engine import PathSearchConfig
 from fraud_graph.graph.snapshots import GraphSnapshotBuildConfig, build_graph_snapshots
-from fraud_graph.logging import configure_logging
 from fraud_graph.modeling.retrospective import run_retrospective_experiment
 from fraud_graph.modeling.risk_model import score_accounts, train_risk_model
-from fraud_graph.service.app import ServiceState, create_app
+from fraud_graph.observability import configure_logging
+from fraud_graph.service.state import ServiceState
 from fraud_graph.temporal.samples import TemporalSampleConfig, build_temporal_samples
 from fraud_graph.temporal.trainer import train_temporal_model
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)
+
+
+def _path_config(config: AppConfig) -> PathSearchConfig:
+    return PathSearchConfig(
+        max_hops=config.paths.max_hops,
+        max_gap=timedelta(hours=config.paths.max_gap_hours),
+        max_paths=config.paths.max_paths,
+        min_amount_ratio=config.paths.min_amount_ratio,
+        max_amount_ratio=config.paths.max_amount_ratio,
+    )
 
 
 def _config(path: Path) -> AppConfig:
@@ -170,8 +181,8 @@ def evaluate_reports_command(
     typer.echo(result.model_dump_json(indent=2))
 
 
-@app.command("accept-task4")
-def accept_task4_command(
+@app.command("accept-reports")
+def accept_reports_command(
     case_sample_dir: Annotated[
         Path, typer.Option("--case-sample-dir", exists=True, file_okay=False)
     ],
@@ -253,13 +264,7 @@ def export_case_samples_command(
     ),
 ) -> None:
     config = _config(config_path)
-    path_config = PathSearchConfig(
-        max_hops=config.paths.max_hops,
-        max_gap=timedelta(hours=config.paths.max_gap_hours),
-        max_paths=config.paths.max_paths,
-        min_amount_ratio=config.paths.min_amount_ratio,
-        max_amount_ratio=config.paths.max_amount_ratio,
-    )
+    path_config = _path_config(config)
     state = ServiceState(
         config.storage.normalized_dir,
         config.storage.feature_dir,
@@ -282,8 +287,8 @@ def export_case_samples_command(
     typer.echo(manifest.model_dump_json(indent=2))
 
 
-@app.command("build-task3-artifacts")
-def build_task3_artifacts_command(
+@app.command("build-investigations")
+def build_investigation_bundle_command(
     experiment_version: Annotated[str, typer.Option()],
     candidate_limit: Annotated[int, typer.Option(min=5, max=200)] = 40,
     case_limit: Annotated[int, typer.Option(min=5, max=20)] = 5,
@@ -293,14 +298,8 @@ def build_task3_artifacts_command(
     ),
 ) -> None:
     config = _config(config_path)
-    path_config = PathSearchConfig(
-        max_hops=config.paths.max_hops,
-        max_gap=timedelta(hours=config.paths.max_gap_hours),
-        max_paths=config.paths.max_paths,
-        min_amount_ratio=config.paths.min_amount_ratio,
-        max_amount_ratio=config.paths.max_amount_ratio,
-    )
-    manifest = build_task3_artifacts(
+    path_config = _path_config(config)
+    manifest = build_investigation_bundle(
         config.storage.normalized_dir,
         config.storage.feature_dir,
         config.storage.artifact_dir,
@@ -399,13 +398,7 @@ def serve(
     import uvicorn
 
     config = _config(config_path)
-    path_config = PathSearchConfig(
-        max_hops=config.paths.max_hops,
-        max_gap=timedelta(hours=config.paths.max_gap_hours),
-        max_paths=config.paths.max_paths,
-        min_amount_ratio=config.paths.min_amount_ratio,
-        max_amount_ratio=config.paths.max_amount_ratio,
-    )
+    path_config = _path_config(config)
     if enable_review_writes and case_sample_version is None:
         raise typer.BadParameter("case-sample-version is required when review writes are enabled")
     if enable_review_writes and not trust_review_identity_headers:
@@ -438,6 +431,9 @@ def serve(
 @app.command()
 def demo(
     port: Annotated[int, typer.Option(min=1, max=65535)] = 8080,
+    host: Annotated[
+        str, typer.Option(help="Bind address; use 0.0.0.0 inside a container.")
+    ] = "127.0.0.1",
 ) -> None:
     """Start the investigation workbench with synthetic data."""
     import uvicorn
@@ -448,8 +444,8 @@ def demo(
     typer.echo("正在从合成交易构建演示图谱、风险评分和证据报告…")
     with TemporaryDirectory(prefix="fraud-graph-demo-") as directory:
         demo_app = create_demo_app(Path(directory))
-        typer.echo(f"合成数据演示 http://127.0.0.1:{port}，搜索账户 {DEMO_ACCOUNT}")
-        uvicorn.run(demo_app, host="127.0.0.1", port=port)
+        typer.echo(f"合成数据演示 http://127.0.0.1:{port}/accounts/{DEMO_ACCOUNT}")
+        uvicorn.run(demo_app, host=host, port=port)
 
 
 if __name__ == "__main__":
